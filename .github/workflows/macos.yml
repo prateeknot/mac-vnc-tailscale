@@ -1,6 +1,9 @@
-name: MacRDP
-on:
-  workflow_dispatch:
+- name: Keep Alive 6 Hours
+      run: |
+        for i in $(seq 1 36); do
+          echo "Alive... $((i*10)) minutes done"
+          sleep 600
+        done
 
 jobs:
   build:
