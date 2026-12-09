@@ -6,38 +6,58 @@ jobs:
   build:
     name: MacRDP
     runs-on: macos-latest
+    timeout-minutes: 360
 
     steps:
-    - name: Checkout Repository
-      uses: actions/checkout@v4
-
     - name: Connect Runner To Tailscale
       uses: tailscale/github-action@v4
       with:
         authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
 
-    - name: Show Runner Info
+    - name: Setup Mac + VNC (Black Screen Fix)
       run: |
-        sw_vers
-        system_profiler SPHardwareDataType | head -n 20
-        whoami
-        hostname
+        set -e
+        PASS="mac12345"
 
-    - name: Enable Remote Access
-      run: |
-        chmod +x mac/start.sh
-        bash mac/start.sh
+        # 1. Admin user banao
+        sudo dscl . -create /Users/runneradmin
+        sudo dscl . -create /Users/runneradmin UserShell /bin/bash
+        sudo dscl . -create /Users/runneradmin RealName "Runner Admin"
+        sudo dscl . -create /Users/runneradmin UniqueID 1001
+        sudo dscl . -create /Users/runneradmin PrimaryGroupID 80
+        sudo dscl . -create /Users/runneradmin NFSHomeDirectory /Users/runneradmin
+        sudo dscl . -passwd /Users/runneradmin "$PASS"
+        sudo createhomedir -c -u runneradmin > /dev/null
+        sudo dscl . -append /Groups/admin GroupMembership runneradmin
+
+        # 2. VNC enable karo (8-char password - koi truncation nahi)
+        sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -allowAccessFor -allUsers -privs -all
+        sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -configure -clientopts -setvnclegacy -vnclegacy yes
+        echo "$PASS" | perl -we 'BEGIN { @k = unpack "C*", pack "H*", "1734516E8BA8C5E2FF1C39567390ADCA"}; $_ = <>; chomp; s/^(.{8}).*/$1/; @p = unpack "C*", $_; foreach (@k) { printf "%02X", $_ ^ (shift @p || 0) }; print "\n"' | sudo tee /Library/Preferences/com.apple.VNCSettings.txt
+        sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -restart -agent -console
+
+        # 3. BLACK SCREEN FIX: auto-login GUI session + sleep off
+        sudo defaults write /Library/Preferences/com.apple.loginwindow autoLoginUser runneradmin
+        sudo python3 -c "key=[125,137,82,35,210,188,221,234,163,185,31]; p=b'mac12345'; p+=b'\0'*(12-len(p)%12 if len(p)%12 else 0); open('/etc/kcpassword','wb').write(bytes(b^key[i%12] for i,b in enumerate(p)))"
+        sudo pmset -a sleep 0 displaysleep 0 disksleep 0
+        sudo killall loginwindow || true
+        sleep 20
+
+        echo "Setup complete! VNC port 5900 ready."
 
     - name: Print VNC Details
       run: |
-        chmod +x mac/login.sh
-        bash mac/login.sh
+        echo "============================================"
+        echo "TAILSCALE IPv4: $(tailscale ip -4 | head -n 1)"
+        echo "VNC ADDRESS: $(tailscale ip -4 | head -n 1):5900"
+        echo "VNC PASSWORD: mac12345"
+        echo "MAC LOGIN: runneradmin / mac12345"
+        echo "============================================"
 
     - name: Keep Alive 6 Hours
       run: |
-        echo "=================================================="
-        echo " Mac ready hai! Job ab 6 ghante zinda rahegi."
-        echo " VNC details upar 'Print VNC Details' step me hain."
-        echo " Kaam khatam ho to Actions page se Cancel kar dena."
-        echo "=================================================="
-        sleep 21600
+        for i in $(seq 1 72); do
+          caffeinate -u -t 2 || true
+          echo "Alive... $((i*5)) of 360 minutes"
+          sleep 300
+        done
