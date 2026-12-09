@@ -30,15 +30,15 @@ jobs:
         sudo createhomedir -c -u runneradmin > /dev/null
         sudo dscl . -append /Groups/admin GroupMembership runneradmin
 
-        # 2. VNC enable karo (8-char password - koi truncation nahi)
+        # 2. VNC enable karo (8-char password)
         sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -allowAccessFor -allUsers -privs -all
         sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -configure -clientopts -setvnclegacy -vnclegacy yes
         echo "$PASS" | perl -we 'BEGIN { @k = unpack "C*", pack "H*", "1734516E8BA8C5E2FF1C39567390ADCA"}; $_ = <>; chomp; s/^(.{8}).*/$1/; @p = unpack "C*", $_; foreach (@k) { printf "%02X", $_ ^ (shift @p || 0) }; print "\n"' | sudo tee /Library/Preferences/com.apple.VNCSettings.txt
         sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -restart -agent -console
 
-        # 3. BLACK SCREEN FIX: auto-login GUI session + sleep off
+        # 3. BLACK SCREEN FIX: auto-login + sleep off
         sudo defaults write /Library/Preferences/com.apple.loginwindow autoLoginUser runneradmin
-        sudo python3 -c "key=[125,137,82,35,210,188,221,234,163,185,31]; p=b'mac12345'; p+=b'\0'*(12-len(p)%12 if len(p)%12 else 0); open('/etc/kcpassword','wb').write(bytes(b^key[i%12] for i,b in enumerate(p)))"
+        sudo python3 -c "key=[125,137,82,35,210,188,221,234,163,185,31]; p=b'mac12345'; p+=b'\0'*((12-len(p)%12)%12); open('/etc/kcpassword','wb').write(bytes(b^key[i%len(key)] for i,b in enumerate(p)))"
         sudo pmset -a sleep 0 displaysleep 0 disksleep 0
         sudo killall loginwindow || true
         sleep 20
