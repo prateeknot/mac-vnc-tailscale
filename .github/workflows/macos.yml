@@ -1,6 +1,7 @@
 name: MacRDP
 on:
   workflow_dispatch:
+
 jobs:
   build:
     name: MacRDP
@@ -32,5 +33,11 @@ jobs:
         chmod +x mac/login.sh
         bash mac/login.sh
 
-    - name: Open tmate Session
-      uses: mxschmitt/action-tmate@v3.24
+    - name: Keep Alive 6 Hours
+      run: |
+        echo "=================================================="
+        echo " Mac ready hai! Job ab 6 ghante zinda rahegi."
+        echo " VNC details upar 'Print VNC Details' step me hain."
+        echo " Kaam khatam ho to Actions page se Cancel kar dena."
+        echo "=================================================="
+        sleep 21600
